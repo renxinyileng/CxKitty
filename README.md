@@ -72,14 +72,20 @@
 
 ### 💻本地化构建项目
 
-使用 Python 版本 >= 3.10.0（已放宽版本限制, 支持 3.10 / 3.11 / 3.12 / 3.13）
+使用 Python 版本 `>= 3.12, < 3.15`（推荐 3.14），以及 `poetry >= 2.0`
 
 clone 项目到本地，并使用 poetry 安装依赖和管理 venv
 
 ```bash
 git clone 'https://github.com/SocialSisterYi/CxKitty'
 cd CxKitty
-poetry install
+poetry install --only main
+```
+
+也可以不使用 poetry，直接按 `requirements.txt` 安装
+
+```bash
+pip install -r requirements.txt
 ```
 
 运行主程序

@@ -134,4 +134,5 @@ dmypy.json
 session/*.json
 questions.*
 export/*
-faces/*config.yml.bak
+faces/*
+config.yml.bak
