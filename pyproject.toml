@@ -1,49 +1,74 @@
-[tool.poetry]
+[project]
 name = "CxKitty"
 version = "0.4.5"
 description = "超星学习通答题姬. 媒体播放、章节测验、课程考试, 集成式自动化工具"
-license = "GPL-3.0"
-authors = ["SocialSisterYi <1440239038@qq.com>"]
 readme = "README.md"
-repository = "https://github.com/SocialSisterYi/CxKitty"
-package-mode = false
+license = "GPL-3.0-only"
+authors = [{ name = "SocialSisterYi", email = "1440239038@qq.com" }]
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "requests>=2.34.2,<3",
+    # certifi 2026.10.19 起移除受影响的 emSign 根证书，防止 TLS 中间人攻击
+    "certifi>=2026.11.20",
+    # urllib3 2.8.0 修复 HTTPS 代理 TLS 配置与流式响应 DoS 漏洞
+    "urllib3>=2.8.0,<3",
+    # [pil] extra: 支持二维码图片渲染 (复用 ddddocr 已引入的 Pillow)
+    "qrcode[pil]>=8.2,<9",
+    # Pillow 13.0.0 修复 2026-10 披露的多项内存安全漏洞 (含 CVE-2026-112403)
+    "pillow>=13.0.0,<14",
+    "rich>=15.0.0,<16",
+    "pycryptodome>=4.6.0,<5",
+    "lxml>=6.2.0,<7",
+    "pyyaml>=6.0.4,<7",
+    "jsonpath-python>=1.1.6,<2",
+    "beautifulsoup4>=4.15.0,<5",
+    # beautifulsoup4 的传递依赖: 4.0.0 起修复 CVE-2026-126190~126193 (要求 Python >=3.11.5)
+    "soupsieve>=4.1.3,<5",
+    "ddddocr>=1.6.1,<2",
+    # numpy 2.5 起要求 Python >=3.12; onnxruntime 1.32.0 最高提供 cp314 wheel
+    "numpy>=2.5.5,<3",
+    "dataclasses-json>=0.6.7,<0.7",
+    "yarl>=1.25.1,<2",
+    # yarl 的传递依赖: 6.9.1 起修复 CVE-2026-104874 的引用泄漏
+    "multidict>=7.2.1,<8",
+    # 依赖清单与版本标记校验
+    "packaging>=26.4,<27",
+    # 与 ddddocr 保持一致: 桌面端用完整版, linux (docker) 用 headless 版, 以省去 GUI 系统库依赖
+    "opencv-python>=5.1.0.95,<6; sys_platform == 'win32' or sys_platform == 'darwin'",
+    "opencv-python-headless>=5.1.0.95,<6; sys_platform == 'linux'",
+    # 大模型答题器统一走 OpenAI 兼容接口, 各服务商适配见 resolver/searcher/llm/
+    "openai>=3.60.0,<4",
+    # 配置编辑器用其读写 config.yml, 以保留注释与格式
+    "ruamel.yaml>=0.19.1,<0.20",
+]
 
+[project.urls]
+repository = "https://github.com/SocialSisterYi/CxKitty"
+
+[dependency-groups]
+dev = [
+    # 26.10.1 修复随包分发的 GitHub Action 漏洞 CVE-2026-114134
+    "black>=26.10.1,<27",
+    "isort>=9.0.2,<10",
+]
+
+[tool.poetry]
+# 本项目以应用形式分发, 不作为 python 包安装
+package-mode = false
 
 [[tool.poetry.source]]
 name = "tsinghua"
 url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+# poetry 2.x 已移除 "default", 声明 primary 源后 PyPI 不再隐式加入
 priority = "primary"
-
-
-[tool.poetry.dependencies]
-python = ">=3.10,<3.14"
-requests = "^2.28.1"
-qrcode = "^7.3.1"
-rich = "^12.6.0"
-pycryptodome = ">=3.15.0"
-lxml = ">=4.9.1"
-pyyaml = ">=6.0.1"
-jsonpath-python = "^1.0.6"
-beautifulsoup4 = "^4.11.1"
-ddddocr = ">=1.4.10"
-# onnxruntime 1.24 起不再提供 Python 3.10 的 wheel, 为兼容 3.10 在此限制上界
-onnxruntime = ">=1.16.3,<1.24"
-numpy = ">=1.24.3"
-opencv-python = ">=4.7.0.72"
-dataclasses-json = ">=0.5.7"
-yarl = ">=1.9.2"
-openai = "^1.14.3"
-# 配置编辑器用其读写 config.yml, 以保留注释与格式
-"ruamel.yaml" = "^0.18.5"
-
-
-[tool.poetry.group.dev.dependencies]
-black = "^22.12.0"
-isort = "^5.12.0"
 
 [tool.black]
 line-length = 100
 
+[tool.isort]
+profile = "black"
+line_length = 100
+
 [build-system]
-requires = ["poetry-core"]
+requires = ["poetry-core>=2.0"]
 build-backend = "poetry.core.masonry.api"

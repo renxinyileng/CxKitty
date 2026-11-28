@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  poetry:
+    name: Poetry 依赖与离线校验
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: 安装 poetry
+        run: |
+          pipx install "poetry==2.5.2"
+          pipx inject poetry "poetry-plugin-export==1.10.2"
+      - name: 校验 pyproject、lock 与导出清单一致
+        run: |
+          poetry check --strict
+          poetry check --lock --strict
+          poetry export --only main --without-hashes --format requirements.txt --output "$RUNNER_TEMP/requirements.txt"
+          diff -u requirements.txt "$RUNNER_TEMP/requirements.txt"
+      - name: 按 lock 安装运行依赖
+        run: poetry install --only main
+      - name: 检查依赖完整性与模块导入
+        run: |
+          poetry run python -m pip check
+          poetry run python - <<'PY'
+          import importlib
+
+          for mod in [
+              "config", "logger", "cxapi", "utils", "resolver", "dialog",
+              "config_editor", "cxapi.exam", "cxapi.captcha.image",
+              "cxapi.task_point.work", "resolver.searcher.restapi",
+              "resolver.searcher.json", "resolver.searcher.sqlite",
+              "resolver.searcher.llm",
+          ]:
+              importlib.import_module(mod)
+
+          import cv2, numpy as np
+          from cxapi.session import identify_captcha
+
+          img = np.full((60, 160), 255, np.uint8)
+          cv2.putText(img, "7g4k", (8, 45), cv2.FONT_HERSHEY_SIMPLEX, 1.4, 0, 3)
+          _, buf = cv2.imencode(".png", img)
+          code = identify_captcha(buf.tobytes())
+          assert isinstance(code, str) and code, f"验证码识别异常: {code!r}"
+          print("ok: 全部模块导入与 OCR 链路校验通过", code)
+          PY
+
+  security:
+    name: 全平台锁定依赖安全审计
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: 安装审计工具
+        run: python -m pip install "pip-audit==2.10.1"
+      - name: 审计全部运行及开发依赖
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+          from pathlib import Path
+
+          lock = tomllib.loads(Path("poetry.lock").read_text(encoding="utf-8"))
+          pins = sorted({f"{p['name']}=={p['version']}" for p in lock["package"]})
+          Path(os.environ["RUNNER_TEMP"], "audit-pins.txt").write_text("\n".join(pins) + "\n", encoding="utf-8")
+          PY
+          python -m pip_audit --no-deps --disable-pip -r "$RUNNER_TEMP/audit-pins.txt"
+
+  docker:
+    name: Docker 镜像构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 构建镜像
+        run: docker build --tag cxkitty:ci .
